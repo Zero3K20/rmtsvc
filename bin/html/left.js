@@ -62,13 +62,8 @@ function Show_ChangeTool(name){
 
 function setButtonStatus()
 {
-	if((userQX & ACCESS_SCREEN_ALL)!=0)
+	if((userQX & ACCESS_SCREEN_ALL)==ACCESS_SCREEN_ALL)
     	{
-    		o=document.getElementById("fView")
-    		o.disabled=false;
-    		o.href="viewScreen.htm";
-    		if((userQX & ACCESS_SCREEN_ALL)==ACCESS_SCREEN_ALL)
-    		{
     		var o=document.getElementById("fKeys");
     		o.disabled=false;
     		o.href="javascript:sendKey();";
@@ -109,7 +104,6 @@ function setButtonStatus()
     		o=document.getElementById("fPort")
     		o.disabled=false;
     		o.href="viewPort.htm";
-    		}
     	}
     	
     	if((userQX & ACCESS_REGIST_ALL)!=0)
@@ -856,7 +850,7 @@ function toggleAudio()
 function notifyViewUrl(url)
 {
 	var wasOnScreenPage = onScreenViewPage;
-	onScreenViewPage = /viewScreen\.htm/i.test(url) || /viewCtrl\.htm/i.test(url);
+	onScreenViewPage = /viewCtrl\.htm/i.test(url);
 	if (detailedAVStatsEnabled) updateDetailedAVStats();
 	if (audioEnabled)
 	{

@@ -94,7 +94,7 @@ function hidePopup()
 
 // ---------------------------------------------------------------------------
 // Inter-frame diff stream (binary, RLE-compressed).
-// Used by viewScreen.htm and viewCtrl.htm.
+// Used by viewCtrl.htm.
 //
 // Server sends frames as:
 //   DiffFrameHeader (17 bytes packed):

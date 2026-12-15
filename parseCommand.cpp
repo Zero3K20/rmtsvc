@@ -299,7 +299,6 @@ void webServer :: docmd_webiprules(const char *strParam)
 //	if not set, default is ACCESS_NONE permissions. Format and meaning:
 //		ACCESS_ALL=ACCESS_SCREEN_ALL|ACCESS_FILE_ALL|ACCESS_REGIST_ALL|ACCESS_SERVICE_ALL|ACCESS_TELNET_ALL;
 //		ACCESS_SCREEN_ALL: full remote screen control permissions
-//		ACCESS_SCREEN_VIEW: remote screen view-only permissions
 //		ACCESS_FILE_ALL: remote file management operations including read/write/delete
 //		ACCESS_FILE_VIEW: remote file management read-only and download
 //		ACCESS_REGIST_ALL: remote registry management including read/write/add/delete
@@ -324,7 +323,6 @@ void webServer :: docmd_user(const char *strParam)
 	if( (it=maps.find("access"))!=maps.end())
 	{
 		const char *ptr=(*it).second.c_str();
-		if(strstr(ptr,"ACCESS_SCREEN_VIEW")) lAccess|=RMTSVC_ACCESS_SCREEN_VIEW;
 		if(strstr(ptr,"ACCESS_SCREEN_ALL")) lAccess|=RMTSVC_ACCESS_SCREEN_ALL;
 		if(strstr(ptr,"ACCESS_REGIST_VIEW")) lAccess|=RMTSVC_ACCESS_REGIST_VIEW;
 		if(strstr(ptr,"ACCESS_REGIST_ALL")) lAccess|=RMTSVC_ACCESS_REGIST_ALL;
