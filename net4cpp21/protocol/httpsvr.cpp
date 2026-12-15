@@ -28,6 +28,7 @@ httpSession::httpSession()
 {
 	m_startTime=time(NULL);
 	m_lastTime=m_startTime;
+	m_activeRequests=0;
 	//generate unique session ID
 	srand( (unsigned)m_startTime );
 	/* Display 23 uppercase letters. */
@@ -97,7 +98,7 @@ void httpServer :: onIdle(void)
 		while(it!=m_sessions.end())
 		{
 			httpSession *psession=(*it).second;
-			if(!psession->isValid(checkedTime))
+			if(psession->m_activeRequests==0 && !psession->isValid(checkedTime))
 			{
 				it=m_sessions.erase(it);
 				delete psession;
@@ -123,14 +124,20 @@ void httpServer :: onAccept(socketTCP *psock)
 			if(it!=m_sessions.end()) psession=(*it).second; else psession=NULL;
 		}else psession=NULL;
 		if(psession==NULL){ //set a new session ID
-			if( (psession=new httpSession)==NULL ) return;
+			if( (psession=new httpSession)==NULL ) { m_mutex.unlock(); return; }
 			m_sessions[psession->sessionID()]=psession;	
 			httprsp.SetCookie(httpSession::SESSION_IDNAME,psession->sessionID(),"/");
-		}//prevent user handler from being blocked or taking so long that it exceeds the session valid time, causing this session to be deleted
-		psession->m_lastTime=0x7fffffff; 
+		}
+		++psession->m_activeRequests;
 		m_mutex.unlock();
 		if(!httpreq.ifReceivedAll() && httpreq.get_contentType(NULL)==HTTP_CONTENT_APPLICATION)
-			if(!httpreq.recv_remainder(psock,-1)) return; //receive remaining form submission data; if not fully received, return and close
+			if(!httpreq.recv_remainder(psock,-1)) {
+				m_mutex.lock();
+				psession->m_lastTime=time(NULL);
+				--psession->m_activeRequests;
+				m_mutex.unlock();
+				return;
+			}
 	//	RW_LOG_PRINTMAPS(httpreq.Cookies(),"Cookies");
 	//	RW_LOG_PRINTMAPS(httpreq.QueryString(),"Get param");
 	//	RW_LOG_PRINTMAPS(httpreq.Form(),"Post Param");
@@ -192,7 +199,10 @@ void httpServer :: onAccept(socketTCP *psock)
 			} else httprsp_accessDenied(psock,httprsp);
 		}//?if(!onHttpReq(psock,httpreq,*psession,m_application,httprsp))
 
+		m_mutex.lock();
 		psession->m_lastTime=time(NULL); //set session last access time
+		--psession->m_activeRequests;
+		m_mutex.unlock();
 		if(!httpreq.bKeepAlive()) break;
 	}//?while(true)
 }

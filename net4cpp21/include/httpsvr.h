@@ -25,8 +25,10 @@ namespace net4cpp21
 	
 	class httpSession
 	{
+		friend class httpServer;
 		char m_sessionID[24];
 		std::map<std::string,std::string> m_maps;
+		unsigned long m_activeRequests;
 	public:
 		time_t m_startTime;//start time when session was created
 		time_t m_lastTime;//time of last access to this session
