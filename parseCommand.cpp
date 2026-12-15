@@ -206,9 +206,9 @@ void MyService :: docmd_sets(const char *strParam)
 //	webs [port=<web service port>] [bindip=<local IP to bind>] [root=<root directory>] [access=<root directory permissions>] [default=<default document>]
 //port=<service port> : set service port; default 7778 if not set; 0 means don't start web service; <0 assigns randomly
 //bindip=<local machine IP for this service> : set the local machine IP to bind, default binds all IPs if not specified
-//root=<root directory> : specifies the root/home directory for this web service; must be the absolute path on the local machine
+//root=<root directory> : specifies the root/home directory for this web service; relative paths are based on the executable directory
 //					if the home directory contains spaces, enclose it in quotes
-//					if root directory is empty or null, the default is the directory where the service program is located
+//					if root directory is empty or null, the default is the html subdirectory beside the executable
 //access=<root directory permissions> : specifies the access permissions for this root directory.
 //		if not set, default is ACCESS_NONE permissions. Format and meaning:
 //		<root directory permissions> : <FILE_READ|FILE_WRITE|FILE_EXEC|DIR_LIST|DIR_NOINHERIT>

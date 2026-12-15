@@ -95,7 +95,7 @@ namespace net4cpp21
 		//if file does not exist return -1
 		//if the specified path is a directory return -2
 		//otherwise return file size in bytes
-		static long fileio_exist(const char *spath);
+		static long fileio_exist(const char *spath,DWORD *lastError=NULL);
 		static bool fileio_exec(char *filename,bool ifHide);
 #endif
 	};

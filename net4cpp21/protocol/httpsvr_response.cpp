@@ -102,7 +102,7 @@ void httpServer::httprsp_accessDenied(socketTCP *psock,httpResponse &httprsp)
 	httprsp.set_mimetype(MIMETYPE_HTML);
 	//set response content length
 	httprsp.lContentLength(sizeof(rspContent)-1); 
-	if(httprsp.send_rspH(psock,200,"OK")<0) return;
+	if(httprsp.send_rspH(psock,403,"Forbidden")<0) return;
 	psock->Send(sizeof(rspContent)-1,rspContent,-1);
 	return;
 }

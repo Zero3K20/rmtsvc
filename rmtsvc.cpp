@@ -5,6 +5,7 @@
    *******************************************************************/
 
 #include "rmtsvc.h"
+#include <vector>
 const char * MyService :: ServiceVers="3.0";
 static const char * sServiceName="rmtsvc";
 static const char * sServiceDesc="Remote Control Service";
@@ -446,14 +447,30 @@ void getDefaultSvrname(std::string &svrname)
 //convert a relative path to an absolute path
 void getAbsoluteFilePath(std::string &spath)
 {
-	if(spath!="" && spath[1]==':') return; //already an absolute path
-	char buf[MAX_PATH];
-	DWORD dwret=::GetModuleFileName(NULL,buf,MAX_PATH);
-	buf[dwret]=0; 
-	const char *ptr=strrchr(buf,'\\');
-	if(ptr==NULL) return;
-	*(char *)(ptr+1)=0;
-	spath.insert(0,buf); return;
+	if(spath.empty()) return;
+	if((spath.length()>=3 &&
+		((spath[0]>='A' && spath[0]<='Z') || (spath[0]>='a' && spath[0]<='z')) &&
+		spath[1]==':' && (spath[2]=='\\' || spath[2]=='/')) ||
+		(spath.length()>=2 &&
+		((spath[0]=='\\' && spath[1]=='\\') || (spath[0]=='/' && spath[1]=='/'))))
+		return; //already an absolute drive or UNC path
+
+	std::vector<char> buf(MAX_PATH);
+	DWORD dwret=0;
+	while(true)
+	{
+		dwret=::GetModuleFileName(NULL,&buf[0],(DWORD)buf.size());
+		if(dwret==0) return;
+		if(dwret<buf.size()) break;
+		if(buf.size()>=32768) return;
+		buf.resize(buf.size()*2);
+	}
+	std::string modulePath(&buf[0],dwret);
+	std::string::size_type separator=modulePath.find_last_of("\\/");
+	if(separator==std::string::npos) return;
+	modulePath.erase(separator+1);
+	spath.insert(0,modulePath);
+	return;
 }
 //delete temporary files after upgrade
 void delUpdateTmpfile()

@@ -60,9 +60,14 @@ unsigned long FILEIO::fileio_deleteDir(const char *spath)
 //if file does not exist return -1
 //if the specified path is a directory return -2
 //otherwisereturnfile sizeBytes
-long FILEIO::fileio_exist(const char *spath)
+long FILEIO::fileio_exist(const char *spath,DWORD *lastError)
 {
-	if(spath==NULL || spath[0]==0) return -1;
+	if(lastError) *lastError=ERROR_SUCCESS;
+	if(spath==NULL || spath[0]==0)
+	{
+		if(lastError) *lastError=ERROR_INVALID_NAME;
+		return -1;
+	}
 	if(spath[2]==0 && spath[1]==':')
 	{
 		int i=0;
@@ -70,15 +75,29 @@ long FILEIO::fileio_exist(const char *spath)
 			i=spath[0]-'a';
 		else if(spath[0]>='A' && spath[0]<='Z')
 			i=spath[0]-'A';
-		else return -1;
+		else
+		{
+			if(lastError) *lastError=ERROR_INVALID_DRIVE;
+			return -1;
+		}
 		DWORD d=::GetLogicalDrives();
+		if(d==0)
+		{
+			if(lastError) *lastError=::GetLastError();
+			return -1;
+		}
 		if( d & (1<<i) ) return -2;
+		if(lastError) *lastError=ERROR_PATH_NOT_FOUND;
 		return -1;
 	}
 	
 	WIN32_FIND_DATA finddata; long lsize=0;
 	HANDLE hd=::FindFirstFile(spath, &finddata);
-	if(hd==INVALID_HANDLE_VALUE) return -1;
+	if(hd==INVALID_HANDLE_VALUE)
+	{
+		if(lastError) *lastError=::GetLastError();
+		return -1;
+	}
 	if(finddata.dwFileAttributes&FILE_ATTRIBUTE_DIRECTORY)
 		lsize=-2;
 	else if( (lsize=finddata.nFileSizeLow) <0 ) lsize=0;

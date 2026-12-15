@@ -150,9 +150,18 @@ void httpServer :: onAccept(socketTCP *psock)
 			{
 				if(vpath.length()>0 && vpath[vpath.length()-1]=='\\') 
 					vpath.erase(vpath.length()-1);
-				long iret=FILEIO::fileio_exist(vpath.c_str());
+				DWORD fileError=ERROR_SUCCESS;
+				long iret=FILEIO::fileio_exist(vpath.c_str(),&fileError);
 				if(iret==-1) //specified file or directory does not exist
-					httprsp_fileNoFind(psock,httprsp);
+				{
+					RW_LOG_PRINT(LOGLEVEL_WARN,
+						"[http] File lookup failed for '%s' (Windows error %lu)\r\n",
+						vpath.c_str(),fileError);
+					if(fileError==ERROR_ACCESS_DENIED)
+						httprsp_accessDenied(psock,httprsp);
+					else
+						httprsp_fileNoFind(psock,httprsp);
+				}
 				else if(iret==-2) //specified path is a directory; list directory contents
 				{	
 					if((lAccess & HTTP_ACCESS_LIST)==0)
