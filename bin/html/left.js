@@ -348,6 +348,7 @@ function SetClipBoard()
 		{
 			text = e.clipboardData.getData('text/plain');
 		}
+		if (e.preventDefault) e.preventDefault();
 		_removeClipboardOverlay();
 		if (text)
 		{
@@ -357,10 +358,25 @@ function SetClipBoard()
 				strEncode = "valb64=" + encodeURIComponent(b64);
 			else
 				strEncode = "val=" + encodeURIComponent(text);
-			xmlHttp.open("POST", "/SetClipBoard", true);
-			xmlHttp.setRequestHeader("Content-Type", "application/x-www-form-urlencoded; charset=utf-8");
-			xmlHttp.onreadystatechange = null;
-			xmlHttp.send(strEncode);
+			var req = new XMLHttpRequest();
+			var cancelled = false;
+			_createClipboardOverlay('Write clipboard', 'Sending clipboard...', function()
+			{
+				cancelled = true;
+				req.abort();
+				_removeClipboardOverlay();
+			});
+			req.onreadystatechange = function()
+			{
+				if (req.readyState == 4 && !cancelled)
+				{
+					_removeClipboardOverlay();
+					if (req.status != 200) alert('Failed to write the remote clipboard.');
+				}
+			};
+			req.open("POST", "/SetClipBoard", true);
+			req.setRequestHeader("Content-Type", "application/x-www-form-urlencoded; charset=utf-8");
+			req.send(strEncode);
 		}
 	};
 	parent.document.addEventListener('paste', _clipOverlayPasteHandler);

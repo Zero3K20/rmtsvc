@@ -610,6 +610,7 @@ bool webServer :: httprsp_SetClipBoard(socketTCP *psock,httpResponse &httprsp,co
 		}
 	}
 
+	bool success=false;
 	Wutils::selectDesktop();
 	if(!wideText.empty() && OpenClipboard(NULL))
 	{
@@ -622,23 +623,27 @@ bool webServer :: httprsp_SetClipBoard(socketTCP *psock,httpResponse &httprsp,co
 				if(lpMemW)
 				{
 					::memcpy((void*)lpMemW,(const void*)&wideText[0],wideText.size()*sizeof(wchar_t));
-					::SetClipboardData(CF_UNICODETEXT,hMemW);
+					::GlobalUnlock(hMemW);
+					success=(::SetClipboardData(CF_UNICODETEXT,hMemW)!=NULL);
 				}
-				::GlobalUnlock(hMemW);
+				if(!success) ::GlobalFree(hMemW);
 			}
 			int alen=WideCharToMultiByte(CP_ACP,0,&wideText[0],-1,NULL,0,NULL,NULL);
-			if(alen>0)
+			if(success && alen>0)
 			{
 				HANDLE hMemA=::GlobalAlloc(GMEM_MOVEABLE|GMEM_DDESHARE,alen);
 				if(hMemA)
 				{
 					LPSTR lpMemA=(LPSTR)::GlobalLock(hMemA);
+					bool ansiSuccess=false;
 					if(lpMemA)
 					{
-						if(WideCharToMultiByte(CP_ACP,0,&wideText[0],-1,lpMemA,alen,NULL,NULL)>0)
-							::SetClipboardData(CF_TEXT,hMemA);
+						bool converted=(WideCharToMultiByte(CP_ACP,0,&wideText[0],-1,lpMemA,alen,NULL,NULL)>0);
+						::GlobalUnlock(hMemA);
+						if(converted)
+							ansiSuccess=(::SetClipboardData(CF_TEXT,hMemA)!=NULL);
 					}
-					::GlobalUnlock(hMemA);
+					if(!ansiSuccess) ::GlobalFree(hMemA);
 				}
 			}
 		}
@@ -649,7 +654,8 @@ bool webServer :: httprsp_SetClipBoard(socketTCP *psock,httpResponse &httprsp,co
 	httprsp.set_mimetype(MIMETYPE_TEXT);
 	//set response content length
 	httprsp.lContentLength(0); 
-	httprsp.send_rspH(psock,200,"OK");
+	if(success) httprsp.send_rspH(psock,200,"OK");
+	else httprsp.send_rspH(psock,500,"Internal Server Error");
 	return true;
 }
 

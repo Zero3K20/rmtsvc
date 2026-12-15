@@ -355,12 +355,21 @@ bool httpRequest::recv_remainder(socketTCP *psock,long receiveBytes)
 	{
 		if(m_httpreq_lContentlen>(long)m_httpreq_postdata.len())
 		{
-			if(m_httpreq_postdata.Space()<1024) //pre-allocate some space
-				if( m_httpreq_postdata.Resize(m_httpreq_postdata.size()+1024)==NULL ) 
+			if(m_httpreq_postdata.Space()<1024 &&
+				m_httpreq_postdata.size()<(size_t)m_httpreq_lContentlen+1) //pre-allocate some space
+			{
+				size_t targetSize=(size_t)m_httpreq_lContentlen+1;
+				size_t currentSize=m_httpreq_postdata.size();
+				size_t grow=targetSize-currentSize;
+				if(grow>currentSize) grow=currentSize;
+				if( m_httpreq_postdata.Resize(currentSize+grow)==NULL )
 					break;
+			}
 
 			char *pbuf=m_httpreq_postdata.str()+m_httpreq_postdata.len();
 			l=m_httpreq_postdata.Space()-1;
+			if(l>m_httpreq_lContentlen-(long)m_httpreq_postdata.len())
+				l=m_httpreq_lContentlen-(long)m_httpreq_postdata.len();
 			if(receiveBytes>0 && l>remainBytes) l=remainBytes;
 			//if data is not received within HTTP_MAX_RESPTIMEOUT, the client may be abnormal
 //			RW_LOG_DEBUG("[httpRequest] - Receive %d Bytes...\r\n",l);
