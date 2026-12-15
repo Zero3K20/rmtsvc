@@ -326,7 +326,7 @@ bool webServer :: onHttpReq(socketTCP *psock,httpRequest &httpreq,httpSession &s
 //-----------------------URL handling---------------------------------------------
 	if(strcasecmp(httpreq.url().c_str(),"/capSetting")==0)
 	{
-		httprsp_capSetting(psock,httpreq,httprsp,session,((lAccess & RMTSVC_ACCESS_SCREEN_ALL)!=0) );
+		httprsp_capSetting(psock,httpreq,httprsp,session,((lAccess & RMTSVC_ACCESS_SCREEN_ALL)==RMTSVC_ACCESS_SCREEN_ALL) );
 		return true;
 	}
 	else if(strcasecmp(httpreq.url().c_str(),"/version")==0)
@@ -340,8 +340,8 @@ bool webServer :: onHttpReq(socketTCP *psock,httpRequest &httpreq,httpSession &s
 		httprsp_cmdpage(psock,httprsp,ptr_cmd);
 		return true;
 	}
-	//if the user has screen view permission
-	if((lAccess & RMTSVC_ACCESS_SCREEN_ALL)!=0)
+	//if the user has full screen control permission
+	if((lAccess & RMTSVC_ACCESS_SCREEN_ALL)==RMTSVC_ACCESS_SCREEN_ALL)
 	{
 		if(strcasecmp(httpreq.url().c_str(),"/capWindow")==0)
 		{//set whether to capture only the specified window
@@ -368,8 +368,8 @@ bool webServer :: onHttpReq(socketTCP *psock,httpRequest &httpreq,httpSession &s
 			httprsp_getCursor(psock,httprsp);
 			return true;
 		}
-		else if((lAccess & RMTSVC_ACCESS_SCREEN_ALL)==RMTSVC_ACCESS_SCREEN_ALL)
-		{//if the user has full control permission
+		else
+		{
 			if(strcasecmp(httpreq.url().c_str(),"/capAudio")==0)
 			{
 				httprsp_capAudio(psock,httprsp);
@@ -449,7 +449,7 @@ bool webServer :: onHttpReq(socketTCP *psock,httpRequest &httpreq,httpSession &s
 				return true;
 			}
 		}
-	}//?if((lAccess & RMTSVC_ACCESS_SCREEN_ALL)!=0)
+	}//?if((lAccess & RMTSVC_ACCESS_SCREEN_ALL)==RMTSVC_ACCESS_SCREEN_ALL)
 	//if the user has registry management permission
 	if((lAccess & RMTSVC_ACCESS_REGIST_ALL)!=0)
 	{

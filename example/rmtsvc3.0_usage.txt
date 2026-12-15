@@ -104,7 +104,6 @@ access=<permissions>
 Defaults to ACCESS_NONE if not set. Format and meaning:
 ACCESS_ALL=ACCESS_SCREEN_ALL|ACCESS_FILE_ALL|ACCESS_REGIST_ALL|ACCESS_SERVICE_ALL|ACCESS_TELNET_ALL|ACCESS_FTP_ADMIN|ACCESS_VIDC_ADMIN
 ACCESS_SCREEN_ALL: Full remote screen control permissions
-ACCESS_SCREEN_VIEW: Remote screen view-only permissions
 ACCESS_FILE_ALL  : Remote file management (read/write/delete, etc.)
 ACCESS_FILE_VIEW : Remote file management, read and download only
 ACCESS_REGIST_ALL: Remote registry management (read/write/add/delete, etc.)
@@ -115,6 +114,7 @@ ACCESS_TELNET_ALL:  Remote telnet management
 ACCESS_FTP_ADMIN : Remote FTP service configuration management
 ACCESS_VIDC_ADMIN : Remote vIDC management configuration
 ! Multiple accounts can be configured, one per line
+! ACCESS_SCREEN_VIEW is no longer supported; use ACCESS_SCREEN_ALL to grant full screen control.
 
 Example: user account=aa pswd=bb access=ACCESS_ALL
 
