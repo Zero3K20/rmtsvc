@@ -73,7 +73,6 @@ private:
 	bool setLastModify(socketTCP *psock,httpRequest &httpreq,httpResponse &httprsp);
 	bool httprsp_version(socketTCP *psock,httpResponse &httprsp);
 	bool httprsp_docommandEx(socketTCP *psock,httpResponse &httprsp,const char *strCommand);
-	bool httprsp_telnet(socketTCP *psock,httpResponse &httprsp,long lAccess);
 	bool httprsp_checkcode(socketTCP *psock,httpResponse &httprsp,httpSession &session);
 	bool httprsp_login(socketTCP *psock,httpRequest &httpreq,httpResponse &httprsp,httpSession &session);
 	bool httprsp_capSetting(socketTCP *psock,httpRequest &httpreq,httpResponse &httprsp,httpSession &session,bool bSetting);

@@ -124,12 +124,6 @@ function setButtonStatus()
     		o.disabled=false;
     		o.href="viewService.htm";
 	}
-    	if((userQX & ACCESS_TELNET_ALL)==ACCESS_TELNET_ALL)
-    	{
-    		var o=document.getElementById("fTele");
-    		o.disabled=false;
-    		o.href="javascript:start_telnet()";
-	}
 	if((userQX & ACCESS_FILE_ALL)!=0)
     	{
     		var o=document.getElementById("fFile");
@@ -435,17 +429,6 @@ function RunProcess()
 	xmlHttp.send(strEncode);
 }
 
-function start_telnet()
-{
-	xmlHttp.open("GET", "/telnet", false);
-	xmlHttp.send(null);
-	var rspUrl=xmlHttp.responseText;
-	var s=rspUrl.substr(0,7);
-	if(s=="telnet:")
-		window.location.href=rspUrl;
-	else alert(s);
-	return;
-}
 function fileNanage()
 {
 	xmlHttp.open("GET", "/ftp", false);

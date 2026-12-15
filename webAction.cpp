@@ -226,28 +226,6 @@ bool webServer :: httprsp_version(socketTCP *psock,httpResponse &httprsp)
 	return true;
 }
 
-bool webServer:: httprsp_telnet(socketTCP *psock,httpResponse &httprsp,long lAccess)
-{
-	socketTCP telSock; char buf[128]; int iport;
-	MyService *psvr=MyService::GetService();
-	socketBase *pevent=(psvr)?psvr->GetSockEvent():NULL;
-	telSock.setParent(pevent);
-	if( (iport=telSock.ListenX(0,FALSE,NULL))>0 )
-		 iport=sprintf(buf,"telnet://%s:%d/",psock->getLocalIP(),iport);
-	else iport=sprintf(buf,"Failed to start Telnet.");
-	
-	httprsp.NoCache();//CacheControl("No-cache");
-	//set MIME type, default is HTML
-	httprsp.set_mimetype(MIMETYPE_TEXT);
-	//set response content length
-	httprsp.lContentLength(iport); 
-	httprsp.send_rspH(psock,200,"OK");
-	psock->Send(iport,buf,-1); psock->Close();
-	if(telSock.Accept(HTTP_MAX_RESPTIMEOUT,NULL)<=0) return false;
-	cTelnetEx telSvr; telSvr.Attach(&telSock);
-	return true;
-}
-
 bool webServer::httprsp_login(socketTCP *psock,httpRequest &httpreq,httpResponse &httprsp,httpSession &session)
 {
 	session["user"]=""; session["lAccess"]=""; 

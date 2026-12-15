@@ -526,15 +526,6 @@ bool webServer :: onHttpReq(socketTCP *psock,httpRequest &httpreq,httpSession &s
 			return true;
 		}
 	}//?if((lAccess & RMTSVC_ACCESS_SERVICE_ALL)!=0) 
-	//if the user has telnet permission
-	if((lAccess & RMTSVC_ACCESS_TELNET_ALL)==RMTSVC_ACCESS_TELNET_ALL)
-	{
-		if(strcasecmp(httpreq.url().c_str(),"/telnet")==0)
-		{
-			httprsp_telnet(psock,httprsp,lAccess);
-			return true;
-		}
-	}//?if((lAccess & RMTSVC_ACCESS_TELNET_ALL)==RMTSVC_ACCESS_TELNET_ALL)
 	//if the user has FTP management/configuration permission
 	if((lAccess & RMTSVC_ACCESS_FTP_ADMIN)==RMTSVC_ACCESS_FTP_ADMIN)
 	{

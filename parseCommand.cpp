@@ -297,7 +297,7 @@ void webServer :: docmd_webiprules(const char *strParam)
 //pswd=<account password> : required. The password for the specified account
 //access=<account access permissions>
 //	if not set, default is ACCESS_NONE permissions. Format and meaning:
-//		ACCESS_ALL=ACCESS_SCREEN_ALL|ACCESS_FILE_ALL|ACCESS_REGIST_ALL|ACCESS_SERVICE_ALL|ACCESS_TELNET_ALL;
+//		ACCESS_ALL: all permissions
 //		ACCESS_SCREEN_ALL: full remote screen control permissions
 //		ACCESS_SCREEN_VIEW: remote screen view-only permissions
 //		ACCESS_FILE_ALL: remote file management operations including read/write/delete
@@ -306,7 +306,6 @@ void webServer :: docmd_webiprules(const char *strParam)
 //		ACCESS_REGIST_VIEW: registry view-only
 //		ACCESS_SERVICE_ALL: remote service management with full control
 //		ACCESS_SERVICE_VIEW: remote service view-only
-//		ACCESS_TELNET_ALL: remote telnet management
 //		ACCESS_FTP_ADMIN: remote FTP service configuration management
 void webServer :: docmd_user(const char *strParam)
 {

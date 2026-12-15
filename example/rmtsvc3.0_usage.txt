@@ -2,7 +2,7 @@ rmtsvc3.0 Usage Guide
 
 Program Overview:
 1. Remote host monitoring/surveillance
-2. Remote file/service/registry/process/telnet management
+2. Remote file/service/registry/process management
 3. Feature-rich FTP service
 4. Feature-rich proxy service, supporting secondary proxy, HTTPS/SOCKS4/SOCKS5
 4. Complete vIDC management configuration, supporting local port mapping, remote port mapping, intranet proxy, proxy service, etc.
@@ -102,7 +102,7 @@ account=<account> : Required. The rmtsvc visitor account to add.
 pswd=<password>   : Required. The password for the specified account.
 access=<permissions>
 Defaults to ACCESS_NONE if not set. Format and meaning:
-ACCESS_ALL=ACCESS_SCREEN_ALL|ACCESS_FILE_ALL|ACCESS_REGIST_ALL|ACCESS_SERVICE_ALL|ACCESS_TELNET_ALL|ACCESS_FTP_ADMIN|ACCESS_VIDC_ADMIN
+ACCESS_ALL: All permissions
 ACCESS_SCREEN_ALL: Full remote screen control permissions
 ACCESS_SCREEN_VIEW: Remote screen view-only permissions
 ACCESS_FILE_ALL  : Remote file management (read/write/delete, etc.)
@@ -111,7 +111,6 @@ ACCESS_REGIST_ALL: Remote registry management (read/write/add/delete, etc.)
 ACCESS_REGIST_VIEW: Registry view-only
 ACCESS_SERVICE_ALL: Remote service management, full control
 ACCESS_SERVICE_VIEW: Remote service, view-only
-ACCESS_TELNET_ALL:  Remote telnet management
 ACCESS_FTP_ADMIN : Remote FTP service configuration management
 ACCESS_VIDC_ADMIN : Remote vIDC management configuration
 ! Multiple accounts can be configured, one per line
