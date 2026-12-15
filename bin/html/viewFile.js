@@ -4,6 +4,7 @@ var folderData=[];
 var fileData=[];
 var fileSortCol="";
 var fileSortAsc=true;
+var folderSortAsc=null;
 var selectedFolderRow=null;
 var selectedFileRow=null;
 
@@ -39,6 +40,7 @@ function processRequest()
 						hassub:getNodeText(it,"hassub")
 					});
 				}
+				if(folderSortAsc!==null) sortData(folderData,"fname",folderSortAsc);
 				renderFolders();
 				document.getElementById("lblFilePath").innerText=filepath;
 			}
@@ -59,6 +61,7 @@ function processRequest()
 						ftime:getNodeText(it,"ftime")
 					});
 				}
+				if(fileSortCol!="") sortData(fileData,fileSortCol,fileSortAsc);
 				renderFiles();
 			}
 			var retmsg=xmlobj.getElementsByTagName("retmsg");
@@ -525,16 +528,57 @@ function modifyItem(txtElement, e)
 	document.getElementById("lblHelp").innerHTML="(<font color=red>Press Ctrl+Enter to save changes</font>)";
 }
 
-function sortFiles(colName)
+function sortData(data,colName,ascending)
 {
-	if(fileSortCol==colName) fileSortAsc=!fileSortAsc;
-	else { fileSortCol=colName; fileSortAsc=true; }
-	fileData.sort(function(a,b) {
+	data.sort(function(a,b) {
 		var av=a[colName], bv=b[colName];
-		if(!isNaN(parseFloat(av)-parseFloat(bv))) { av=parseFloat(av); bv=parseFloat(bv); }
-		if(av<bv) return fileSortAsc?-1:1;
-		if(av>bv) return fileSortAsc?1:-1;
+		if(colName=="fname" || colName=="ftype") {
+			av=av.toLowerCase();
+			bv=bv.toLowerCase();
+		}
+		if(av<bv) return ascending?-1:1;
+		if(av>bv) return ascending?1:-1;
 		return 0;
 	});
+}
+
+function sortFolders()
+{
+	var selected=selectedFolderRow?folderData[parseInt(selectedFolderRow.getAttribute("data-idx"))]:null;
+	folderSortAsc=folderSortAsc===null?true:!folderSortAsc;
+	sortData(folderData,"fname",folderSortAsc);
+	renderFolders();
+	if(selected) {
+		for(var i=0;i<folderData.length;i++) if(folderData[i]===selected) {
+			selectedFolderRow=document.getElementById("folderTbody").rows[i];
+			selectedFolderRow.className="selected";
+			selectedFolderRow.style.background="#cce8ff";
+			break;
+		}
+	}
+	document.getElementById("folderSort").innerHTML=folderSortAsc?" &#9650;":" &#9660;";
+	document.getElementById("folderHeader").setAttribute("aria-sort",folderSortAsc?"ascending":"descending");
+}
+
+function sortFiles(colName)
+{
+	var selected=selectedFileRow?fileData[parseInt(selectedFileRow.getAttribute("data-idx"))]:null;
+	if(fileSortCol==colName) fileSortAsc=!fileSortAsc;
+	else { fileSortCol=colName; fileSortAsc=true; }
+	sortData(fileData,colName,fileSortAsc);
 	renderFiles();
+	if(selected) {
+		for(var i=0;i<fileData.length;i++) if(fileData[i]===selected) {
+			selectedFileRow=document.getElementById("fileTbody").rows[i];
+			selectedFileRow.className="selected";
+			selectedFileRow.style.background="#cce8ff";
+			break;
+		}
+	}
+	var cols=["fname","lsize","ftype","ftime"];
+	for(var i=0;i<cols.length;i++) {
+		var active=cols[i]==colName;
+		document.getElementById("fileSort_"+cols[i]).innerHTML=active?(fileSortAsc?" &#9650;":" &#9660;"):"";
+		document.getElementById("fileHeader_"+cols[i]).setAttribute("aria-sort",active?(fileSortAsc?"ascending":"descending"):"none");
+	}
 }

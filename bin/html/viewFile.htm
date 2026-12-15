@@ -48,7 +48,7 @@
  <tr height=18px bgColor="Silver">
  <th width="20px">&nbsp;<A href="javascript:goup();" style="cursor:pointer;">UP</A>  
  </th>
- <th> Folder </th>
+ <th id="folderHeader" style="cursor:pointer" onclick="sortFolders();" title="Click to change sort order" aria-sort="none"><u>Folder</u><span id="folderSort"></span></th>
  <th width="20px">&nbsp;<A href="javascript:document.getElementById('lblFolder').innerText='';refreshFile();" style="cursor:pointer;">./</A>  
  </th>
  </tr>
@@ -62,11 +62,11 @@
  <table id=tblFile name=tblFile width=100% BORDER=0 CELLSPACING=0 CELLPADDING=0>
  <THEAD>
  <tr height=18px bgColor="Silver">
- <th align=left style="cursor:pointer" onclick="sortFiles('fname');">&nbsp;<u>Filename</u> </th>
+ <th id="fileHeader_fname" align=left style="cursor:pointer" onclick="sortFiles('fname');" title="Click to change sort order" aria-sort="none">&nbsp;<u>Filename</u><span id="fileSort_fname"></span> </th>
  <th width="20px"> &nbsp; </th>
- <th width=80px align=right style="cursor:pointer" onclick="sortFiles('lsize');"> <u>Size</u>&nbsp; </th>
- <th width=150px align=left style="cursor:pointer" onclick="sortFiles('ftype');">&nbsp;<u>Type</u> </th>
- <th width=150px align=left style="cursor:pointer" onclick="sortFiles('ftime');">&nbsp;<u>Modified</u> </th>
+ <th id="fileHeader_lsize" width=80px align=right style="cursor:pointer" onclick="sortFiles('lsize');" title="Click to change sort order" aria-sort="none"> <u>Size</u><span id="fileSort_lsize"></span>&nbsp; </th>
+ <th id="fileHeader_ftype" width=150px align=left style="cursor:pointer" onclick="sortFiles('ftype');" title="Click to change sort order" aria-sort="none">&nbsp;<u>Type</u><span id="fileSort_ftype"></span> </th>
+ <th id="fileHeader_ftime" width=150px align=left style="cursor:pointer" onclick="sortFiles('ftime');" title="Click to change sort order" aria-sort="none">&nbsp;<u>Modified</u><span id="fileSort_ftime"></span> </th>
  </tr></THEAD>
  <TBODY id="fileTbody"></TBODY>
  </table>
