@@ -222,9 +222,29 @@ void httpServer :: onAccept(socketTCP *psock)
 long httpServer :: cvtVPath2RPath(std::string &vpath)
 {
 	if(vpath=="" || vpath[0]!='/') return HTTP_ACCESS_NONE; //abnormal protection
-	::_strlwr((char *)vpath.c_str());
+
+	for(std::string::size_type segmentStart=1;segmentStart<=vpath.length();)
+	{
+		std::string::size_type segmentEnd=vpath.find_first_of("/\\",segmentStart);
+		std::string segment=vpath.substr(segmentStart,
+			segmentEnd==std::string::npos?vpath.length()-segmentStart:segmentEnd-segmentStart);
+		std::string normalizedSegment=segment;
+		while(!normalizedSegment.empty() &&
+			  (normalizedSegment[normalizedSegment.length()-1]==' ' ||
+			   normalizedSegment[normalizedSegment.length()-1]=='.'))
+			normalizedSegment.erase(normalizedSegment.length()-1);
+		if(normalizedSegment=="." || normalizedSegment==".." ||
+		   (!segment.empty() && normalizedSegment.empty()) ||
+		   segment.find_first_of(":*?")!=std::string::npos)
+			return HTTP_ACCESS_NONE;
+		if(segmentEnd==std::string::npos) break;
+		segmentStart=segmentEnd+1;
+	}
+
+	std::string lookupPath(vpath);
+	::_strlwr((char *)lookupPath.c_str());
 	std::map<std::string,std::pair<std::string,long> >::iterator it=m_dirAccess.end();
-	const char *ptr=vpath.c_str();
+	const char *ptr=lookupPath.c_str();
 	const char *ptrBegin=ptr;
 	do
 	{	
@@ -243,7 +263,8 @@ long httpServer :: cvtVPath2RPath(std::string &vpath)
 	long lAccess=(*it).second.second;
 	if((lAccess & HTTP_ACCESS_SUBDIR_INHERIT)!=0)
 	{
-		if(strchr(vpath.c_str(),'/')!=NULL) lAccess=0; //directory permissions inheritance disabled; subdirectory permissions are 0
+		if(vpath.find_first_of("/\\")!=std::string::npos)
+			lAccess=0; //directory permissions inheritance disabled; subdirectory permissions are 0
 	}
 	for(int i=0;i<(int)vpath.length();i++) if(vpath[i]=='/') vpath[i]='\\';
 	vpath.insert(0,(*it).second.first.c_str());
