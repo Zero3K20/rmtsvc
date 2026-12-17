@@ -100,6 +100,7 @@ function hidePopup()
 //   DiffFrameHeader (17 bytes packed):
 //     magic    [4]  = 0x46464944 ('D','I','F','F' LE)
 //     flags    [1]  bit0: 0=full RGB, 1=XOR diff; bit1: 0=raw, 1=RLE
+//                   bit2: screen capture unavailable (no payload)
 //     width    [2]  uint16 LE
 //     height   [2]  uint16 LE
 //     rawSize  [4]  uint32 LE
@@ -251,6 +252,14 @@ function _diffParseFrames()
 
 		if (avail < DIFF_HEADER_SIZE + compSize) break; // incomplete frame
 
+		if (flags & 4)
+		{
+			_setScreenStatus("Remote screen unavailable. Retrying...");
+			_lastFrameTime = Date.now ? Date.now() : new Date().getTime();
+			_diffPos = p + DIFF_HEADER_SIZE + compSize;
+			continue;
+		}
+
 		var payload  = b.subarray(p + DIFF_HEADER_SIZE, p + DIFF_HEADER_SIZE + compSize);
 		var isDiff   = (flags & 1) !== 0;
 		var isRle    = (flags & 2) !== 0;
@@ -344,9 +353,20 @@ function _diffRenderFrame(isDiff, width, height, rgb)
 		}
 		ctx.putImageData(_diffImageData, 0, 0);
 	}
+	_setScreenStatus("");
 	// Record the time of the last successfully rendered frame so the watchdog
 	// can detect when the stream has silently stalled.
 	_lastFrameTime = Date.now ? Date.now() : new Date().getTime();
+}
+
+function _setScreenStatus(message)
+{
+	var status = document.getElementById("screenStatus");
+	if (status)
+	{
+		status.textContent = message;
+		status.style.display = message ? "block" : "none";
+	}
 }
 
 // Start the binary diff stream using fetch + ReadableStream
@@ -407,7 +427,7 @@ function _startDiffStream()
 					// AbortError means _startDiffStream intentionally tore down this
 					// fetch to start a new one (e.g. on visibilitychange or resume).
 					// The replacement fetch is already running; scheduling another
-					// reconnect here would abort the new fetch after 100 ms, causing
+					// reconnect here would abort the new fetch, causing
 					// an infinite abort-reconnect loop that keeps the stream broken.
 					if (e && e.name === 'AbortError') return;
 					_scheduleReconnect();
@@ -432,6 +452,7 @@ function _startBmpPoll()
 	{
 		img.onload = function()
 		{
+			_setScreenStatus("");
 			var canvas = document.getElementById("screenimage");
 			if (canvas && canvas.getContext)
 			{
@@ -447,7 +468,10 @@ function _startBmpPoll()
 			}
 			setTimeout(poll, 33);
 		};
-		img.onerror = function() { setTimeout(poll, 1000); };
+		img.onerror = function() {
+			_setScreenStatus("Remote screen unavailable. Retrying...");
+			setTimeout(poll, 1000);
+		};
 		img.src = "/capDesktop?" + new Date().getTime();
 	}
 	poll();
@@ -457,11 +481,12 @@ var _reconnectTimer = 0;
 function _scheduleReconnect()
 {
 	if (_reconnectTimer) return;
+	_setScreenStatus("Remote screen unavailable. Retrying...");
 	_reconnectTimer = setTimeout(function()
 	{
 		_reconnectTimer = 0;
 		_startDiffStream();
-	}, 100);
+	}, 1000);
 }
 
 // Call from window_onload() in each screen-viewer page.

@@ -81,7 +81,7 @@ static DWORD rleCompress(LPBYTE src, DWORD srcSize, LPBYTE dst, DWORD dstSize)
 struct DiffFrameHeader
 {
 	DWORD magic;    // DIFF_FRAME_MAGIC
-	BYTE  flags;    // bit 0: 0=full frame, 1=XOR diff;  bit 1: 0=raw, 1=RLE-compressed
+	BYTE  flags;    // bit 0: XOR diff; bit 1: RLE-compressed; bit 2: capture unavailable
 	WORD  width;
 	WORD  height;
 	DWORD rawSize;  // uncompressed payload size (bytes)
@@ -817,7 +817,10 @@ bool webServer::httprsp_capStream(socketTCP *psock,httpResponse &httprsp,httpSes
 
 		if (rawSize == 0)
 		{
-			Sleep(FRAME_INTERVAL_MS);
+			DiffFrameHeader unavailable = { DIFF_FRAME_MAGIC, 4, 0, 0, 0, 0 };
+			if (psock->Send(sizeof(unavailable), (const char *)&unavailable, HTTP_MAX_RESPTIMEOUT) <= 0) break;
+			prevW = prevH = 0;
+			Sleep(1000);
 			continue;
 		}
 
@@ -1226,14 +1229,25 @@ static DWORD capDesktopRawInto(HWND hWnd, WORD w, WORD h,
 	// (e.g. floating toolbars with WS_EX_TOOLWINDOW) and WS_EX_LAYERED windows.
 	// BitBlt source coordinates are screen-absolute because the screen DC uses
 	// screen coordinates.
-	HDC     hScrDC  = ::GetDC(NULL);
-	HDC     hMemDC  = ::CreateCompatibleDC(hScrDC);
+	HDC hScrDC = ::GetDC(NULL);
+	if (!hScrDC) return 0;
+	HDC hMemDC = ::CreateCompatibleDC(hScrDC);
+	if (!hMemDC) { ::ReleaseDC(NULL, hScrDC); return 0; }
 	HBITMAP hMemBmp = ::CreateCompatibleBitmap(hScrDC, bih.biWidth, bih.biHeight);
+	if (!hMemBmp) { ::DeleteDC(hMemDC); ::ReleaseDC(NULL, hScrDC); return 0; }
 	HBITMAP hOldBmp = (HBITMAP)::SelectObject(hMemDC, hMemBmp);
-	::BitBlt(hMemDC, 0, 0, bih.biWidth, bih.biHeight, hScrDC, rect.left, rect.top, SRCCOPY | CAPTUREBLT);
+	if (!hOldBmp || hOldBmp == (HBITMAP)HGDI_ERROR)
+	{
+		::DeleteObject(hMemBmp);
+		::DeleteDC(hMemDC);
+		::ReleaseDC(NULL, hScrDC);
+		return 0;
+	}
+	BOOL captured = ::BitBlt(hMemDC, 0, 0, bih.biWidth, bih.biHeight, hScrDC, rect.left, rect.top, SRCCOPY | CAPTUREBLT);
+	::SelectObject(hMemDC, hOldBmp);
 
 	DWORD dwret = 0;
-	if (::GetDIBits(hScrDC, hMemBmp, 0, bih.biHeight, lpbuffer,
+	if (captured && ::GetDIBits(hScrDC, hMemBmp, 0, bih.biHeight, lpbuffer,
 	                (LPBITMAPINFO)&bih, DIB_RGB_COLORS))
 	{
 		// Scale down if requested.
@@ -1284,7 +1298,6 @@ static DWORD capDesktopRawInto(HWND hWnd, WORD w, WORD h,
 			if (!lpNew)
 			{
 				// Allocation failed: release GDI objects and return failure.
-				::SelectObject(hMemDC, hOldBmp);
 				::DeleteObject(hMemBmp);
 				::DeleteDC(hMemDC);
 				::ReleaseDC(NULL, hScrDC);
@@ -1313,7 +1326,6 @@ static DWORD capDesktopRawInto(HWND hWnd, WORD w, WORD h,
 		}
 	}
 
-	::SelectObject(hMemDC, hOldBmp);
 	::DeleteObject(hMemBmp);
 	::DeleteDC(hMemDC);
 	::ReleaseDC(NULL, hScrDC);
@@ -1392,10 +1404,19 @@ DWORD capDesktop(HWND hWnd,WORD w,WORD h,bool ifCapCursor,LPBYTE &lpbits)
 	// (WS_EX_TOOLWINDOW, e.g. the MuMuPlayer Screen Recorder toolbar) as well as
 	// WS_EX_LAYERED windows.
 	hWndDC = ::GetDC(NULL);
-	hMemDC = ::CreateCompatibleDC(hWndDC);
-	hMemBmp = ::CreateCompatibleBitmap(hWndDC, bih.biWidth, bih.biHeight);
-	hOldBmp = (HBITMAP)::SelectObject(hMemDC, hMemBmp);
-	::BitBlt(hMemDC, 0, 0, bih.biWidth, bih.biHeight, hWndDC, rect.left, rect.top, SRCCOPY | CAPTUREBLT);
+	if(hWndDC) hMemDC = ::CreateCompatibleDC(hWndDC);
+	if(hMemDC) hMemBmp = ::CreateCompatibleBitmap(hWndDC, bih.biWidth, bih.biHeight);
+	if(hMemBmp) hOldBmp = (HBITMAP)::SelectObject(hMemDC, hMemBmp);
+	if(!hOldBmp || hOldBmp == (HBITMAP)HGDI_ERROR ||
+	   !::BitBlt(hMemDC, 0, 0, bih.biWidth, bih.biHeight, hWndDC, rect.left, rect.top, SRCCOPY | CAPTUREBLT))
+	{
+		if(hOldBmp && hOldBmp != (HBITMAP)HGDI_ERROR) ::SelectObject(hMemDC, hOldBmp);
+		if(hMemBmp) ::DeleteObject(hMemBmp);
+		if(hMemDC) ::DeleteDC(hMemDC);
+		if(hWndDC) ::ReleaseDC(NULL, hWndDC);
+		::free(lpbuffer);
+		return 0;
+	}
 	
 	if(ifCapCursor) //capture mouse cursor
 	{
@@ -1439,6 +1460,7 @@ DWORD capDesktop(HWND hWnd,WORD w,WORD h,bool ifCapCursor,LPBYTE &lpbits)
 		); 
 	}//?if(ifCapCursor) //capture mouse cursor
 	
+	::SelectObject(hMemDC, hOldBmp);
 	if(::GetDIBits(hWndDC,hMemBmp,0,bih.biHeight,lpbuffer,(LPBITMAPINFO)&bih,DIB_RGB_COLORS))
 	{
 		//scale down the image
@@ -1500,7 +1522,6 @@ DWORD capDesktop(HWND hWnd,WORD w,WORD h,bool ifCapCursor,LPBYTE &lpbits)
 		::free(lpbuffer);
 	}//?if(::GetDIBits(hWndDC,
 
-	::SelectObject(hMemDC, hOldBmp);
 	::DeleteObject(hMemBmp);
 	::DeleteDC(hMemDC);
 	::ReleaseDC(NULL, hWndDC);
