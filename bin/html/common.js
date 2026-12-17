@@ -112,13 +112,14 @@ var DIFF_HEADER_SIZE  = 17; // 4+1+2+2+4+4
 var _diffBuf          = null;  // Uint8Array accumulation buffer
 var _diffPos          = 0;     // read position within _diffBuf
 var _diffCtrl         = null;  // AbortController for current fetch
+var _diffStream       = null;  // identifies the current stream's callbacks
 var _diffCanvasW      = 0;     // last rendered canvas content width
 var _diffCanvasH      = 0;     // last rendered canvas content height
 var _diffCanvas       = null;  // cached canvas element (avoids repeated getElementById)
 var _diffCtx2d        = null;  // cached 2D context (avoids repeated getContext)
 var _diffImageData    = null;  // cached ImageData — eliminates getImageData GPU→CPU readback on every XOR diff frame
-// Timestamp of the last successfully rendered frame, used by the watchdog.
-var _lastFrameTime    = 0;
+// Timestamp of the last received stream data, used by the watchdog.
+var _lastStreamDataTime = 0;
 // Interval handle for the stream watchdog timer.
 var _streamWatchdog   = 0;
 var _videoStats = {
@@ -255,7 +256,6 @@ function _diffParseFrames()
 		if (flags & 4)
 		{
 			_setScreenStatus("Remote screen unavailable. Retrying...");
-			_lastFrameTime = Date.now ? Date.now() : new Date().getTime();
 			_diffPos = p + DIFF_HEADER_SIZE + compSize;
 			continue;
 		}
@@ -354,9 +354,6 @@ function _diffRenderFrame(isDiff, width, height, rgb)
 		ctx.putImageData(_diffImageData, 0, 0);
 	}
 	_setScreenStatus("");
-	// Record the time of the last successfully rendered frame so the watchdog
-	// can detect when the stream has silently stalled.
-	_lastFrameTime = Date.now ? Date.now() : new Date().getTime();
 }
 
 function _setScreenStatus(message)
@@ -372,6 +369,7 @@ function _setScreenStatus(message)
 // Start the binary diff stream using fetch + ReadableStream
 function _startDiffStream()
 {
+	var stream = _diffStream = {};
 	if (_diffCtrl) { try { _diffCtrl.abort(); } catch(e){} }
 	if (_videoStats.startAt === 0) _resetVideoStats();
 	else _videoStats.reconnects++;
@@ -383,18 +381,14 @@ function _startDiffStream()
 	// Without this, a timer scheduled by a previous failure would fire and
 	// immediately abort the fresh stream we are about to start.
 	if (_reconnectTimer) { clearTimeout(_reconnectTimer); _reconnectTimer = 0; }
-	// Reset the watchdog timestamp and (re)start the interval.  If the stream
-	// is throttled or silently stalled by Chrome (e.g. the page is consuming
-	// too many resources and Chrome issues a standby warning), reader.read()
-	// may simply stop delivering chunks without ever rejecting.  The watchdog
-	// detects this by checking whether a frame has arrived within the last 10 s
-	// and forces a reconnect when the threshold is exceeded.
-	_lastFrameTime = Date.now ? Date.now() : new Date().getTime();
+	// Track incoming data rather than completed frames: a large frame can take
+	// longer to arrive over a remote connection without the stream stalling.
+	_lastStreamDataTime = Date.now ? Date.now() : new Date().getTime();
 	if (_streamWatchdog) { clearInterval(_streamWatchdog); _streamWatchdog = 0; }
 	_streamWatchdog = setInterval(function() {
 		if (document.visibilityState === 'hidden') return; // page not visible; skip
 		var now = Date.now ? Date.now() : new Date().getTime();
-		if (now - _lastFrameTime > 10000) {
+		if (now - _lastStreamDataTime > 30000) {
 			clearInterval(_streamWatchdog);
 			_streamWatchdog = 0;
 			_scheduleReconnect();
@@ -405,6 +399,7 @@ function _startDiffStream()
 	fetch("/capStream", opts)
 		.then(function(resp)
 		{
+			if (stream !== _diffStream) return;
 			if (!resp.ok || !resp.body) { _scheduleReconnect(); return; }
 			var reader = resp.body.getReader();
 			// pump() deliberately does NOT return the inner promise so that
@@ -418,12 +413,16 @@ function _startDiffStream()
 			{
 				reader.read().then(function(result)
 				{
+					if (stream !== _diffStream) return;
 					if (result.done) { _scheduleReconnect(); return; }
+					if (result.value && result.value.length)
+						_lastStreamDataTime = Date.now ? Date.now() : new Date().getTime();
 					_diffAppend(result.value);
 					_diffParseFrames();
 					pump();
 				}).catch(function(e)
 				{
+					if (stream !== _diffStream) return;
 					// AbortError means _startDiffStream intentionally tore down this
 					// fetch to start a new one (e.g. on visibilitychange or resume).
 					// The replacement fetch is already running; scheduling another
@@ -437,6 +436,7 @@ function _startDiffStream()
 		})
 		.catch(function(e)
 		{
+			if (stream !== _diffStream) return;
 			// Same guard: if the fetch itself was aborted by _startDiffStream the
 			// replacement is already running — do not schedule a redundant reconnect.
 			if (e && e.name === 'AbortError') return;
@@ -516,6 +516,7 @@ function startScreenStream()
 			// tear down the stream and watchdog so they don't consume resources while
 			// suspended.  On resume, restart the stream immediately.
 			document.addEventListener('freeze', function() {
+				_diffStream = null;
 				if (_streamWatchdog) { clearInterval(_streamWatchdog); _streamWatchdog = 0; }
 				if (_reconnectTimer) { clearTimeout(_reconnectTimer); _reconnectTimer = 0; }
 				if (_diffCtrl) { try { _diffCtrl.abort(); } catch(e){} _diffCtrl = null; }
