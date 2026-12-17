@@ -792,9 +792,11 @@ bool webServer::httprsp_capStream(socketTCP *psock,httpResponse &httprsp,httpSes
 	LPBYTE lpCompBuf = NULL; DWORD szCompBuf = 0; // RLE output buffer
 
 	WORD prevW = 0, prevH = 0;
+	ULONGLONG lastFrameSent = 0;
 
 	// Target inter-frame interval in milliseconds (~30 fps).
 	const DWORD FRAME_INTERVAL_MS = 33;
+	const DWORD KEEPALIVE_INTERVAL_MS = 5000;
 
 	while (psock->checkSocket(0, SOCKS_OP_WRITE) >= 0)
 	{
@@ -866,9 +868,11 @@ bool webServer::httprsp_capStream(socketTCP *psock,httpResponse &httprsp,httpSes
 			}
 		}
 
-		// Screen has not changed: skip this frame.  The client's ReadableStream
-		// reader.read() call simply remains pending (zero CPU) rather than
-		// processing an all-zero diff frame.
+		// Send an occasional unchanged frame so the client's stall watchdog can
+		// distinguish an idle screen from a stalled connection.
+		if (!bChanged && tFrameStart - lastFrameSent >= KEEPALIVE_INTERVAL_MS)
+			bChanged = true;
+
 		if (!bChanged)
 		{
 			ULONGLONG elapsed = GetTickCount64() - tFrameStart;
@@ -919,6 +923,7 @@ bool webServer::httprsp_capStream(socketTCP *psock,httpResponse &httprsp,httpSes
 		prevW = currW; prevH = currH;
 
 		if (sr <= 0) break;
+		lastFrameSent = GetTickCount64();
 
 		// Frame-time compensation: sleep only the remaining time to target ~30 fps.
 		// This accounts for the time spent capturing, compressing, and sending.
@@ -1190,8 +1195,10 @@ static DWORD capDesktopRawInto(HWND hWnd, WORD w, WORD h,
 	}
 	else
 	{
-		::GetWindowRect(hWnd, &rect);
+		if (!::GetWindowRect(hWnd, &rect)) return 0;
 	}
+
+	if (rect.right <= rect.left || rect.bottom <= rect.top) return 0;
 
 	BITMAPINFOHEADER bih;
 	::memset(&bih, 0, sizeof(bih));
@@ -1357,8 +1364,9 @@ DWORD capDesktop(HWND hWnd,WORD w,WORD h,bool ifCapCursor,LPBYTE &lpbits)
 	}
 	else
 	{
-		::GetWindowRect(hWnd, &rect); //::GetClientRect(hWnd, &rect);
+		if (!::GetWindowRect(hWnd, &rect)) return 0;
 	}
+	if (rect.right <= rect.left || rect.bottom <= rect.top) return 0;
 	::memset((void *)&bih,0,sizeof(bih));
 	bih.biSize = sizeof(BITMAPINFOHEADER);
 	bih.biPlanes = 1;
