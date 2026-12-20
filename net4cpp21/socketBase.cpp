@@ -118,6 +118,12 @@ void socketBase :: Close()
 	return;
 }
 
+void socketBase :: ShutdownTransport()
+{
+	if(m_sockfd!=INVALID_SOCKET)
+		::shutdown(m_sockfd,SD_BOTH);
+}
+
 //Set the remote host info for connecting or UDP sending
 SOCKSRESULT socketBase :: setRemoteInfo(const char *host,int port)
 {
