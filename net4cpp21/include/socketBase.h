@@ -27,6 +27,7 @@ namespace net4cpp21
 		socketBase & operator = (socketBase &sockB);
 		virtual ~socketBase();
 		virtual void Close();
+		void ShutdownTransport();
 		socketBase *parent() const { return m_parent; }
 		void setParent(socketBase * psock) { m_parent=psock; return; }
 		long getErrcode() const { return m_errcode;}

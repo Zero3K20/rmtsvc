@@ -17,6 +17,13 @@
 using namespace std;
 using namespace net4cpp21;
 
+struct mportTransDataArgs
+{
+	socketTCP *socket;
+	FILE *log;
+	HANDLE done;
+};
+
 class HttpHeader
 {
 public:
@@ -200,8 +207,9 @@ void mportTCP :: onAccept(socketTCP *psock)
 			::fwrite(logfilename,1,logfilenameLen,fp);
 		}
 	}//?if(m_bLogdatafile)
-	std::pair<socketTCP *,FILE *> p(ppeer,fp);
-	if(m_threadpool.addTask((THREAD_CALLBACK *)&transDataThread,(void *)&p,THREADLIVETIME)!=0)
+	HANDLE workerDone=CreateEvent(NULL,TRUE,FALSE,NULL);
+	mportTransDataArgs args={ppeer,fp,workerDone};
+	if(workerDone && m_threadpool.addTask((THREAD_CALLBACK *)&transDataThread,(void *)&args,THREADLIVETIME)!=0)
 	{
 		char *pbuf,buffer[MAX_TRANSFER_BUFFER+1]; //forwardbuffersize
 		long buflen=0; //size of data pending send in forward buffer
@@ -269,9 +277,15 @@ void mportTCP :: onAccept(socketTCP *psock)
 			iret=ppeer->Send(buflen,pbuf,-1);
 			if(iret<0) break; else buflen=0; //clear pending send data
 		}//?while
-		ppeer->Close(); //wait for the other forward thread to end
-		while(ppeer->parent()!=NULL) cUtils::usleep(SCHECKTIMEOUT);
-	}else RW_LOG_DEBUG(0,"Failed to create transfer-Thread\r\n");
+		ppeer->ShutdownTransport();
+		WaitForSingleObject(workerDone,INFINITE);
+		ppeer->Close();
+	}else
+	{
+		RW_LOG_DEBUG(0,workerDone?"Failed to create transfer-Thread\r\n":"Failed to create transfer completion event\r\n");
+		ppeer->Close();
+	}
+	if(workerDone) CloseHandle(workerDone);
 ///#ifdef PROXYDATA_LOG //whether to log proxy data
 	if(fp){
 		::fwrite("\r\n***Proxy End*** \r\n",1,20,fp);
@@ -281,14 +295,15 @@ void mportTCP :: onAccept(socketTCP *psock)
 }
 
 //forwardthread
-void mportTCP :: transDataThread(std::pair<socketTCP *,FILE *> *p)
+void mportTCP :: transDataThread(void *arg)
 {
+	mportTransDataArgs *p=(mportTransDataArgs *)arg;
 	if(p==NULL) return;
-	FILE *fp=p->second;
-	socketTCP *psock=p->first;	
-	if(psock==NULL) return;
+	FILE *fp=p->log;
+	socketTCP *psock=p->socket;
+	if(psock==NULL){ SetEvent(p->done); return; }
 	socketTCP *ppeer=(socketTCP *)psock->parent();
-	if(ppeer==NULL) return;
+	if(ppeer==NULL){ SetEvent(p->done); return; }
 	mportTCP *psvr=(mportTCP *)ppeer->parent();
 	
 	mportTCP *pftpDatasvr=NULL; //mapping of FTP service data port
@@ -350,8 +365,9 @@ void mportTCP :: transDataThread(std::pair<socketTCP *,FILE *> *p)
 		iret=ppeer->Send(buflen,pbuf,-1);
 		if(iret<0) break; else buflen=0; //clear pending send data
 	}//while (psock
-	ppeer->Close(); delete pftpDatasvr;
-	psock->setParent(NULL); //used by onAccept thread to check whether forward thread has ended
+	ppeer->ShutdownTransport(); delete pftpDatasvr;
+	psock->setParent(NULL); //clear the peer link before signaling completion
+	SetEvent(p->done);
 }
 
 //parse PASV return

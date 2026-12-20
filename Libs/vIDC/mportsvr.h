@@ -75,7 +75,7 @@ namespace net4cpp21
 	private:
 		virtual void onAccept(socketTCP *psock); //triggered when a new client connects to this service
 		bool AnalysePASV(mportTCP* &pftpDatasvr,char *buf,int len,socketTCP *ppeer);
-		static void transDataThread(std::pair<socketTCP *,FILE *> *p);
+		static void transDataThread(void *p);
 	private:
 		//mapped application service
 		std::vector<std::pair<std::string,int> > m_appSvr;
