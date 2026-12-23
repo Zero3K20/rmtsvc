@@ -80,8 +80,8 @@ Requirements:
     If challenge_port is changed, forward public port 80 to that local port.
   - rmtsvc must run with sufficient privileges to bind the challenge port.
 Command format:
-acme domain=<domain> [email=<contact-email>] [staging=true] [challenge_port=<port>]
-domain=<domain>       : Required. The fully-qualified domain name for the certificate.
+acme domain=<domain>[,<domain>...] [email=<contact-email>] [staging=true] [challenge_port=<port>]
+domain=<domain>[,...] : Required. Comma-separated fully-qualified names for the certificate.
 email=<email>         : Optional. Contact email address sent to Let's Encrypt (for expiry notices).
 staging=true          : Use the Let's Encrypt staging API for testing (issues untrusted cert).
 challenge_port=<port> : Port for the HTTP-01 challenge listener. Default: 80.
@@ -89,6 +89,10 @@ challenge_port=<port> : Port for the HTTP-01 challenge listener. Default: 80.
 Example (enable HTTPS with automatic trusted certificate):
 webs port=443 ssl_enabled=true
 acme domain=myserver.example.com email=admin@example.com
+
+To serve the same certificate for both hostnames, list both names and ensure
+each resolves to this machine and can be validated on public port 80:
+acme domain=zero3k-local.privatedns.org,zero3k.privatedns.org
 
 Certificate files are stored next to the executable:
   rmtsvc_acme.crt         - PEM certificate chain (renewed automatically)

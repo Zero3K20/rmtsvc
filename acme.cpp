@@ -79,19 +79,24 @@ static std::string jstr(const std::string &j, const char *key)
     return j.substr(p + 1, e - p - 1);
 }
 
-// Extract first string element of "key": ["val1", ...]
-static std::string jfirst(const std::string &j, const char *key)
+static std::vector<std::string> jstrings(const std::string &j, const char *key)
 {
+    std::vector<std::string> values;
     std::string needle = std::string("\"") + key + "\"";
     size_t p = j.find(needle);
-    if (p == std::string::npos) return "";
+    if (p == std::string::npos) return values;
     p = j.find('[', p + needle.size());
-    if (p == std::string::npos) return "";
-    p = j.find('"', p + 1);
-    if (p == std::string::npos) return "";
-    size_t e = j.find('"', p + 1);
-    if (e == std::string::npos) return "";
-    return j.substr(p + 1, e - p - 1);
+    if (p == std::string::npos) return values;
+    size_t end = j.find(']', p + 1);
+    if (end == std::string::npos) return values;
+
+    while ((p = j.find('"', p + 1)) != std::string::npos && p < end) {
+        size_t e = j.find('"', p + 1);
+        if (e == std::string::npos || e > end) return std::vector<std::string>();
+        values.push_back(j.substr(p + 1, e - p - 1));
+        p = e;
+    }
+    return values;
 }
 
 // Find the http-01 challenge object in "challenges":[...] and return token+url
@@ -198,6 +203,30 @@ static const unsigned char OID_EC_PUBKEY[]    = {0x2a,0x86,0x48,0xce,0x3d,0x02,0
 static const unsigned char OID_P256[]         = {0x2a,0x86,0x48,0xce,0x3d,0x03,0x01,0x07};
 static const unsigned char OID_ECDSA_SHA256[] = {0x2a,0x86,0x48,0xce,0x3d,0x04,0x03,0x02};
 static const unsigned char OID_CN[]           = {0x55,0x04,0x03};
+static const unsigned char OID_SUBJECT_ALT_NAME[] = {0x55,0x1d,0x11};
+static const unsigned char OID_EXTENSION_REQUEST[] =
+    {0x2a,0x86,0x48,0x86,0xf7,0x0d,0x01,0x09,0x0e};
+
+static bool validDnsName(const std::string &name)
+{
+    if (name.empty() || name.size() > 253) return false;
+    size_t labelStart = 0;
+    for (size_t i = 0; i <= name.size(); ++i) {
+        if (i == name.size() || name[i] == '.') {
+            size_t labelSize = i - labelStart;
+            if (labelSize == 0 || labelSize > 63 ||
+                name[labelStart] == '-' || name[i - 1] == '-')
+                return false;
+            labelStart = i + 1;
+        } else {
+            unsigned char c = (unsigned char)name[i];
+            if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                  (c >= '0' && c <= '9') || c == '-'))
+                return false;
+        }
+    }
+    return true;
+}
 
 // PEM → DER (first block; uses net4cpp21 base64)
 static bool pem_to_der(const std::string &pem, std::vector<unsigned char> &der)
@@ -249,7 +278,44 @@ AcmeClient::~AcmeClient()
 void AcmeClient::configure(const char *domain, const char *email,
                             bool staging, int challengePort)
 {
-    m_domain        = domain        ? domain        : "";
+    m_domain.clear();
+    m_domains.clear();
+    std::string domainList = domain ? domain : "";
+    size_t start = 0;
+    while (start <= domainList.size()) {
+        size_t end = domainList.find(',', start);
+        if (end == std::string::npos) end = domainList.size();
+        size_t first = start;
+        size_t last = end;
+        while (first < last && (domainList[first] == ' ' || domainList[first] == '\t'))
+            ++first;
+        while (last > first && (domainList[last - 1] == ' ' || domainList[last - 1] == '\t'))
+            --last;
+        std::string name = domainList.substr(first, last - first);
+        if (!validDnsName(name)) {
+            RW_LOG_PRINT(LOGLEVEL_ERROR,
+                "[ACME] Invalid DNS name in domain list: %s\r\n", name.c_str());
+            m_domains.clear();
+            break;
+        }
+        bool duplicate = false;
+        for (size_t i = 0; i < m_domains.size(); ++i) {
+            if (_stricmp(m_domains[i].c_str(), name.c_str()) == 0) {
+                duplicate = true;
+                break;
+            }
+        }
+        if (duplicate) {
+            RW_LOG_PRINT(LOGLEVEL_ERROR,
+                "[ACME] Duplicate DNS name in domain list: %s\r\n", name.c_str());
+            m_domains.clear();
+            break;
+        }
+        m_domains.push_back(name);
+        if (end == domainList.size()) break;
+        start = end + 1;
+    }
+    if (!m_domains.empty()) m_domain = m_domains[0];
     m_email         = email         ? email         : "";
     m_staging       = staging;
     m_challengePort = challengePort;
@@ -262,8 +328,8 @@ void AcmeClient::configure(const char *domain, const char *email,
     getAbsoluteFilePath(m_keyFile);
 
     RW_LOG_PRINT(LOGLEVEL_INFO,
-        "[ACME] configure: domain=%s certFile=%s\r\n",
-        m_domain.c_str(), m_certFile.c_str());
+        "[ACME] configure: domains=%s certFile=%s\r\n",
+        domainList.c_str(), m_certFile.c_str());
 }
 
 // ===========================================================================
@@ -728,13 +794,17 @@ bool AcmeClient::doNewAccount()
 // ===========================================================================
 bool AcmeClient::doNewOrder(std::string &orderUrl,
                              std::string &finalizeUrl,
-                             std::string &authzUrl)
+                             std::vector<std::string> &authzUrls)
 {
     std::string nonce = getNonce();
     if (nonce.empty()) return false;
 
-    std::string payload = "{\"identifiers\":[{\"type\":\"dns\",\"value\":\""
-                        + m_domain + "\"}]}";
+    std::string payload = "{\"identifiers\":[";
+    for (size_t i = 0; i < m_domains.size(); ++i) {
+        if (i) payload += ",";
+        payload += "{\"type\":\"dns\",\"value\":\"" + m_domains[i] + "\"}";
+    }
+    payload += "]}";
     std::string jws = makeJws(m_urlNewOrder, nonce, payload);
     if (jws.empty()) return false;
 
@@ -752,8 +822,8 @@ bool AcmeClient::doNewOrder(std::string &orderUrl,
     if (it != hdrs.end()) orderUrl = it->second;
 
     finalizeUrl = jstr(resp, "finalize");
-    authzUrl    = jfirst(resp, "authorizations");
-    return !finalizeUrl.empty() && !authzUrl.empty();
+    authzUrls   = jstrings(resp, "authorizations");
+    return !finalizeUrl.empty() && authzUrls.size() == m_domains.size();
 }
 
 // ===========================================================================
@@ -776,6 +846,7 @@ bool AcmeClient::doGetAuthz(const std::string &authzUrl,
     if (!httpPost(authzUrl, jws, st, hdrs, resp)) return false;
     if (st != 200) return false;
 
+    if (jstr(resp, "status") == "valid") return true;
     return jhttp01(resp, token, challUrl);
 }
 
@@ -989,9 +1060,32 @@ std::vector<unsigned char> AcmeClient::buildCSR(BCRYPT_KEY_HANDLE hKey,
 
     // Integer 0 (version)
     std::vector<unsigned char> version = { 0x02, 0x01, 0x00 };
-    // [0] empty  (attributes)
+    // Include every requested DNS name in the CSR Subject Alternative Name.
+    std::vector<unsigned char> generalNames;
+    for (size_t i = 0; i < m_domains.size(); ++i)
+        der_tlv(generalNames, 0x82,
+            (const unsigned char *)m_domains[i].data(), m_domains[i].size());
+    auto sanNames = der_seq(generalNames);
+    auto sanOid = der_oid(OID_SUBJECT_ALT_NAME, sizeof(OID_SUBJECT_ALT_NAME));
+    std::vector<unsigned char> extensionInner;
+    extensionInner.insert(extensionInner.end(), sanOid.begin(), sanOid.end());
+    der_tlv(extensionInner, 0x04, sanNames);
+    auto sanExtension = der_seq(extensionInner);
+    auto extensions = der_seq(sanExtension);
+
+    auto requestOid = der_oid(OID_EXTENSION_REQUEST, sizeof(OID_EXTENSION_REQUEST));
+    std::vector<unsigned char> extensionValues;
+    der_tlv(extensionValues, 0x31, extensions);
+    std::vector<unsigned char> requestAttributeInner;
+    requestAttributeInner.insert(requestAttributeInner.end(),
+                                 requestOid.begin(), requestOid.end());
+    requestAttributeInner.insert(requestAttributeInner.end(),
+                                 extensionValues.begin(), extensionValues.end());
+    auto requestAttribute = der_seq(requestAttributeInner);
+
+    // [0] IMPLICIT SET OF attributes
     std::vector<unsigned char> attrs;
-    der_tlv(attrs, 0xA0, std::vector<unsigned char>());
+    der_tlv(attrs, 0xA0, requestAttribute);
 
     // CertificationRequestInfo SEQUENCE
     std::vector<unsigned char> tbsInner;
@@ -1111,16 +1205,20 @@ bool AcmeClient::run()
 {
     if (m_domain.empty()) return false;
 
+    std::string configuredDomains;
+    for (size_t i = 0; i < m_domains.size(); ++i) {
+        if (i) configuredDomains += ",";
+        configuredDomains += m_domains[i];
+    }
     RW_LOG_PRINT(LOGLEVEL_INFO,
-        "[ACME] Starting certificate workflow for domain: %s%s\r\n",
-        m_domain.c_str(), m_staging ? " (STAGING)" : "");
+        "[ACME] Starting certificate workflow for domains: %s%s\r\n",
+        configuredDomains.c_str(), m_staging ? " (STAGING)" : "");
     RW_LOG_PRINT(LOGLEVEL_INFO,
         "[ACME] Certificate will be saved to: %s\r\n", m_certFile.c_str());
     RW_LOG_PRINT(LOGLEVEL_INFO,
         "[ACME] HTTP-01 challenge listener will open on port %d.\r\n"
-        "       Ensure port %d is reachable from the internet and "
-        "forwarded to this machine.\r\n",
-        m_challengePort, m_challengePort);
+        "       Forward public port 80 to this listener on the machine.\r\n",
+        m_challengePort);
 
     // 1. Load or generate account key
     if (!loadOrGenAcctKey()) {
@@ -1143,32 +1241,42 @@ bool AcmeClient::run()
     RW_LOG_PRINT(LOGLEVEL_INFO, "[ACME] Account: %s\r\n", m_acctUrl.c_str());
 
     // 4. Place order
-    std::string orderUrl, finalizeUrl, authzUrl;
-    if (!doNewOrder(orderUrl, finalizeUrl, authzUrl)) {
+    std::string orderUrl, finalizeUrl;
+    std::vector<std::string> authzUrls;
+    if (!doNewOrder(orderUrl, finalizeUrl, authzUrls)) {
         RW_LOG_PRINT(LOGLEVEL_ERROR, "[ACME] Failed to create order.\r\n");
         return false;
     }
 
-    // 5. Get HTTP-01 challenge
-    std::string challUrl, token;
-    if (!doGetAuthz(authzUrl, challUrl, token)) {
-        RW_LOG_PRINT(LOGLEVEL_ERROR,
-            "[ACME] Failed to get HTTP-01 challenge. "
-            "Ensure the domain resolves to this machine.\r\n");
-        return false;
-    }
-    RW_LOG_PRINT(LOGLEVEL_INFO,
-        "[ACME] HTTP-01 challenge token: %s (port %d)\r\n",
-        token.c_str(), m_challengePort);
-
-    // 6. Serve challenge and poll until valid
-    if (!doTriggerAndPoll(challUrl, authzUrl, token)) {
-        RW_LOG_PRINT(LOGLEVEL_ERROR, "[ACME] HTTP-01 challenge validation failed.\r\n");
-        return false;
+    // 5. Validate every requested hostname.
+    for (size_t i = 0; i < authzUrls.size(); ++i) {
+        std::string challUrl, token;
+        if (!doGetAuthz(authzUrls[i], challUrl, token)) {
+            RW_LOG_PRINT(LOGLEVEL_ERROR,
+                "[ACME] Failed to get HTTP-01 challenge for %s. "
+                "Ensure the domain resolves to this machine.\r\n",
+                m_domains[i].c_str());
+            return false;
+        }
+        if (token.empty()) {
+            RW_LOG_PRINT(LOGLEVEL_INFO,
+                "[ACME] Authorization already valid for %s.\r\n",
+                m_domains[i].c_str());
+            continue;
+        }
+        RW_LOG_PRINT(LOGLEVEL_INFO,
+            "[ACME] HTTP-01 challenge for %s: %s (port %d)\r\n",
+            m_domains[i].c_str(), token.c_str(), m_challengePort);
+        if (!doTriggerAndPoll(challUrl, authzUrls[i], token)) {
+            RW_LOG_PRINT(LOGLEVEL_ERROR,
+                "[ACME] HTTP-01 challenge validation failed for %s.\r\n",
+                m_domains[i].c_str());
+            return false;
+        }
     }
     RW_LOG_PRINT(LOGLEVEL_INFO, "[ACME] Authorization valid.\r\n");
 
-    // 7. Generate fresh P-256 key pair for the certificate
+    // 6. Generate fresh P-256 key pair for the certificate
     BCRYPT_ALG_HANDLE hEcAlg2   = NULL;
     BCRYPT_KEY_HANDLE hCertKey  = NULL;
     unsigned char certX[32] = {}, certY[32] = {};
@@ -1201,7 +1309,7 @@ bool AcmeClient::run()
         return false;
     }
 
-    // 8. Finalize order with CSR and download cert
+    // 7. Finalize order with CSR and download cert
     std::string certUrl;
     bool ok = doFinalize(finalizeUrl, orderUrl, hCertKey, certX, certY, certUrl);
     if (ok) ok = doDownloadCert(certUrl);

@@ -36,17 +36,19 @@ To use a Let's Encrypt certificate for `zero3k-local.privatedns.org`:
 
    ```ini
    webs port=443 ssl_enabled=true
-   acme domain=zero3k-local.privatedns.org
+   acme domain=zero3k-local.privatedns.org,zero3k.privatedns.org
    ```
 
    Keep your `user` configuration, but replace the example credentials before
    exposing the service. Limit access with a firewall or VPN where possible:
    this service provides remote control of the machine.
-4. Restart rmtsvc and open `https://zero3k-local.privatedns.org/`. The
-   certificate is for this hostname, not an IP address or another local name.
-   Check the certificate in the browser; do not bypass certificate warnings.
+4. Restart rmtsvc and open either hostname over HTTPS. The certificate covers
+   both names, not an IP address or another local name. Check the certificate
+   in the browser; do not bypass certificate warnings.
 
-rmtsvc saves the certificate and keys next to the executable and attempts
+Both names must independently resolve to this machine and pass HTTP-01
+validation; the issued certificate covers both names. rmtsvc saves the
+certificate and keys next to the executable and attempts
 renewal before expiry; keep the two `rmtsvc_acme*.key` files private and
 ensure the program can write to that directory. If issuance fails, it can
 fall back to a self-signed certificate. Check the `[ACME]` and `[websvr]`
@@ -54,7 +56,7 @@ messages, DNS, firewall and port forwarding, then restart after correcting
 the problem. `sets log=rmtsvc.log loglevel=INFO` enables a log file.
 
 Do not use `staging=true` for a browser-trusted certificate. When switching
-from staging or changing domains, stop rmtsvc and move the old
+from staging or changing the domain list, stop rmtsvc and move the old
 `rmtsvc_acme.crt` and `rmtsvc_acme.key` out of the executable directory
 before restarting: the existing certificate check only checks expiry. Keep
 the account key private. If public port 80 cannot be routed to this machine,
