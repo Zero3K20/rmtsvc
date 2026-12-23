@@ -51,8 +51,8 @@ void docmd_ssls(const char *strParam)
 }
 //*********************define global user-defined certificate parameters  end  ****************************************
 //set ACME / Let's Encrypt certificate parameters, command format:
-//	acme domain=<domain> [email=<contact>] [staging=true] [challenge_port=<port>]
-//domain=<domain>        : required. The DNS name to obtain a certificate for.
+//	acme domain=<domain>[,<domain>...] [email=<contact>] [staging=true] [challenge_port=<port>]
+//domain=<domain>[,...]  : required. DNS names to include in the certificate.
 //email=<contact>        : optional. Contact email sent to Let's Encrypt.
 //staging=true           : use the Let's Encrypt staging API (for testing; cert not trusted).
 //challenge_port=<port>  : port for the HTTP-01 challenge listener (default: 80).

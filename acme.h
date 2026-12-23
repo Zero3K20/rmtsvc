@@ -10,7 +10,7 @@
  * HTTP   : WinHTTP (XP SP1+)
  *
  * INI file usage:
- *   acme domain=example.com [email=admin@example.com] \
+ *   acme domain=example.com,other.example.com [email=admin@example.com] \
  *        [staging=true] [challenge_port=80]
  *
  * Output files (next to the executable):
@@ -59,7 +59,8 @@ public:
     // Execute the full ACME workflow:
     //   account-key → directory → account → order → authz
     //   → HTTP-01 challenge → CSR → finalize → download cert
-    // On success the cert PEM is written to certFile() and the raw 32-byte
+    // On success the certificate contains every configured DNS name and its
+    // PEM is written to certFile() with the raw 32-byte
     // P-256 private key scalar is written to keyFile().
     bool run();
 
@@ -70,6 +71,7 @@ public:
 private:
     // ---------------------------------------------------------------- config
     std::string m_domain;
+    std::vector<std::string> m_domains;
     std::string m_email;
     bool        m_staging;
     int         m_challengePort;
@@ -99,7 +101,7 @@ private:
     std::string getNonce();
     bool        doNewAccount();
     bool        doNewOrder(std::string &orderUrl, std::string &finalizeUrl,
-                           std::string &authzUrl);
+                           std::vector<std::string> &authzUrls);
     bool        doGetAuthz(const std::string &authzUrl,
                            std::string &challUrl, std::string &token);
     bool        doTriggerAndPoll(const std::string &challUrl,

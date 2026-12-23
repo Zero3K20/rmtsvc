@@ -905,14 +905,41 @@ public:
             // Rules:
             //   - No SNI (IP-based access): serve the primary LE cert so the browser
             //     sees a CA-trusted certificate rather than an untrusted self-signed one.
-            //   - SNI matches the ACME domain: serve the primary LE cert.
+            //   - SNI matches an ACME domain: serve the primary LE cert.
             //   - SNI is a different hostname (e.g. a LAN machine name like "MyPC"):
             //     serve the fallback self-signed cert whose SAN covers that hostname,
             //     avoiding ERR_CERT_COMMON_NAME_INVALID for LAN hostname access.
             if(fallback_cert_der && fallback_privkey && cert_domain)
             {
-                bool use_fallback = (sni_name[0] != '\0' &&
-                                     strcmp(sni_name, cert_domain) != 0);
+                bool domain_match = false;
+                const char *entry = cert_domain;
+                while(*entry)
+                {
+                    const char *end = strchr(entry, ',');
+                    size_t len = end ? (size_t)(end - entry) : strlen(entry);
+                    while(len && (*entry == ' ' || *entry == '\t'))
+                    {
+                        ++entry;
+                        --len;
+                    }
+                    while(len && (entry[len - 1] == ' ' || entry[len - 1] == '\t'))
+                        --len;
+                    if(strlen(sni_name) == len)
+                    {
+                        size_t i = 0;
+                        for(; i < len; ++i)
+                        {
+                            char a = sni_name[i], b = entry[i];
+                            if(a >= 'A' && a <= 'Z') a = (char)(a + ('a' - 'A'));
+                            if(b >= 'A' && b <= 'Z') b = (char)(b + ('a' - 'A'));
+                            if(a != b) break;
+                        }
+                        if(i == len) { domain_match = true; break; }
+                    }
+                    if(!end) break;
+                    entry = end + 1;
+                }
+                bool use_fallback = (sni_name[0] != '\0' && !domain_match);
                 if(use_fallback)
                 {
                     // Use the fallback cert (self-signed with local hostname SAN).
