@@ -20,7 +20,7 @@ rmtsvc supports **Windows XP and later (including Win7, Win8 and Win10)**. You c
 
 ## Trusted HTTPS certificate
 
-To use a Let's Encrypt certificate for `zero3k-local.privatedns.org`:
+To use a Let's Encrypt certificate for your domain:
 
 1. Point the hostname's public DNS A record to your public IP address and keep
    it updated if the IP changes. Remove any incorrect AAAA record. Let's
@@ -36,7 +36,7 @@ To use a Let's Encrypt certificate for `zero3k-local.privatedns.org`:
 
    ```ini
    webs port=443 ssl_enabled=true
-   acme domain=zero3k-local.privatedns.org,zero3k.privatedns.org
+   acme domain=domain1,domain2
    ```
 
    Keep your `user` configuration, but replace the example credentials before
