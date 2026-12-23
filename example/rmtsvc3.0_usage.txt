@@ -76,7 +76,8 @@ When ssl_enabled=true and a domain is configured, rmtsvc will automatically obta
 trusted TLS certificate from Let's Encrypt, eliminating the ERR_CERT_AUTHORITY_INVALID browser error.
 Requirements:
   - The domain must resolve to this machine's public IP.
-  - Port 80 (or the configured challenge_port) must be reachable from the internet for HTTP-01 validation.
+  - Public port 80 must reach the challenge listener for HTTP-01 validation.
+    If challenge_port is changed, forward public port 80 to that local port.
   - rmtsvc must run with sufficient privileges to bind the challenge port.
 Command format:
 acme domain=<domain> [email=<contact-email>] [staging=true] [challenge_port=<port>]
