@@ -612,7 +612,10 @@ bool webServer :: httprsp_SetClipBoard(socketTCP *psock,httpResponse &httprsp,co
 
 	bool success=false;
 	Wutils::selectDesktop();
-	if(!wideText.empty() && OpenClipboard(NULL))
+	HWND clipboardOwner=NULL;
+	if(!wideText.empty())
+		clipboardOwner=CreateWindowEx(0,"STATIC","",0,0,0,0,0,HWND_MESSAGE,NULL,GetModuleHandle(NULL),NULL);
+	if(clipboardOwner && OpenClipboard(clipboardOwner))
 	{
 		if (::EmptyClipboard())// clear clipboard
 		{
@@ -648,7 +651,8 @@ bool webServer :: httprsp_SetClipBoard(socketTCP *psock,httpResponse &httprsp,co
 			}
 		}
 		CloseClipboard();
-	}//?if(OpenClipboard(NULL))
+	}//?if(OpenClipboard(clipboardOwner))
+	if(clipboardOwner) DestroyWindow(clipboardOwner);
 	httprsp.NoCache();//CacheControl("No-cache");
 	//set MIME type, default is HTML
 	httprsp.set_mimetype(MIMETYPE_TEXT);
